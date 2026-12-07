@@ -1,5 +1,6 @@
-/** @jsxImportSource preact */
-import { render } from "preact";
-import { App } from "./components/index";
+import { render } from 'preact';
+import { App } from './components';
 
-render(<App />, document.getElementById("app")!);
+if (import.meta.env.DEV) document.documentElement.classList.add('development');
+
+render(<App />, document.getElementById('app')!);

@@ -1,0 +1,7 @@
+{
+  "success": true,
+  "payload": [
+    { "id": 1, "status": { "code": "active", "name": "Активен" }, "factTravelTime": null, "telemetry": [12, "offline", false], "length": 1 },
+    { "id": 2, "status": null, "factTravelTime": "01:20", "telemetry": [], "length": 1.25 }
+  ]
+}

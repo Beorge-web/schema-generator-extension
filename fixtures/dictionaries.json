@@ -1,0 +1,10 @@
+{
+  "success": true,
+  "payload": {
+    "info": { "name": "Example", "position_name": "administrator" },
+    "fields": [
+      { "code": "unit", "meta": {} },
+      { "code": "measure", "meta": { "dependence": ["unit"], "options": [{ "id": 1, "name": "Метры" }] } }
+    ]
+  }
+}

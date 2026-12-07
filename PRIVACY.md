@@ -1,23 +1,23 @@
 # Privacy Policy for API Schema Generator
 
-Last Updated: 26.04.2025
+Last Updated: 26.11.2026
 
 ## 1. Data Collection
-This extension does not collect, store, or transmit any personal information. All data processing occurs locally within your browser.
+This extension processes JSON responses locally within your browser. It does not send response contents or editor data to external servers. JSON samples can contain personal information supplied by the user or returned by a monitored website.
 
 ## 2. Network Request Monitoring
 - The extension only monitors network requests on the active tab when explicitly enabled by the user
 - All request data is processed locally in your browser
 - No data is sent to external servers
-- All data is temporary and is cleared when:
-  * The browser tab is closed
-  * The extension is disabled
-  * The browser is closed
+- Captured Network responses are kept in memory and are cleared when the source tab closes or the extension service worker stops
 
 ## 3. Data Storage
-- All generated schemas and monitoring data are stored temporarily in memory
-- Data is automatically cleared when tabs are closed or the browser is restarted
-- No persistent storage is used, ensuring maximum privacy
+- JSON samples and editor preferences are saved locally in IndexedDB, separately for each browser tab
+- Closing the popup does not clear the workspace
+- Closing the source tab while the extension is active removes its saved workspace
+- Browser startup and extension installation or updates clear saved workspaces
+- Generated schemas are recomputed from saved samples
+- Files are downloaded only when the user requests an export
 
 ## 4. Third-Party Services
 This extension does not integrate with or send data to any third-party services.
@@ -33,30 +33,30 @@ The extension requires certain permissions which are used as follows:
 - `debugger`: Used only for monitoring network requests
 - `activeTab`: Used to access and monitor the current tab when activated
 
-All operations are performed locally within your browser, and no data is collected, stored, or transmitted externally.
+All operations are performed locally within your browser. The extension does not transmit data externally.
 
 ---
 
 # Политика конфиденциальности для API Schema Generator
 
-Дата последнего обновления: 26.04.2025
+Дата последнего обновления: 26.11.2026
 
 ## 1. Сбор данных
-Это расширение не собирает, не хранит и не передает никакую личную информацию. Вся обработка данных происходит локально в вашем браузере.
+Расширение обрабатывает JSON-ответы локально в браузере. Оно не отправляет содержимое ответов и данные редактора на внешние серверы. JSON-примеры могут содержать персональные данные, которые пользователь вставил сам или получил от отслеживаемого сайта.
 
 ## 2. Мониторинг сетевых запросов
 - Расширение отслеживает сетевые запросы только на активной вкладке при явном включении пользователем
 - Все данные запросов обрабатываются локально в вашем браузере
 - Никакие данные не отправляются на внешние серверы
-- Все данные являются временными и удаляются при:
-  * Закрытии вкладки браузера
-  * Отключении расширения
-  * Закрытии браузера
+- Перехваченные ответы Network хранятся в памяти и удаляются при закрытии исходной вкладки или остановке фонового процесса расширения
 
 ## 3. Хранение данных
-- Все сгенерированные схемы и данные мониторинга хранятся временно в памяти
-- Данные автоматически очищаются при закрытии вкладок или перезапуске браузера
-- Постоянное хранение не используется, обеспечивая максимальную конфиденциальность
+- JSON-примеры и настройки редактора сохраняются локально в IndexedDB отдельно для каждой вкладки браузера
+- Закрытие popup не удаляет сохранённое состояние
+- Закрытие исходной вкладки при работающем расширении удаляет её сохранённое состояние
+- Запуск браузера, установка и обновление расширения очищают сохранённые состояния
+- Расширение заново строит схемы из сохранённых примеров
+- Файлы скачиваются только по команде пользователя
 
 ## 4. Сторонние сервисы
 Это расширение не интегрируется и не отправляет данные сторонним сервисам.
@@ -72,4 +72,4 @@ All operations are performed locally within your browser, and no data is collect
 - `debugger`: Используется только для мониторинга сетевых запросов
 - `activeTab`: Используется для доступа и мониторинга текущей вкладки при активации
 
-Все операции выполняются локально в вашем браузере, никакие данные не собираются, не хранятся и не передаются внешним службам. 
+Все операции выполняются локально в браузере. Расширение не передаёт данные внешним службам.

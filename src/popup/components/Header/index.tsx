@@ -1,37 +1,16 @@
-/** @jsxImportSource preact */
-import { ViewMode } from "../../types/common";
-import "./styles.css";
+import type { ComponentChildren } from 'preact';
+import type { ViewMode } from '../../types/common';
+import './styles.css';
 
-type HeaderProps = {
-  viewMode: ViewMode;
-  onViewModeChange: (mode: ViewMode) => void;
-  onClose: () => void;
-};
+type Props = { viewMode: ViewMode; onViewModeChange: (mode: ViewMode) => void; children?: ComponentChildren };
 
-export function Header({ viewMode, onViewModeChange, onClose }: HeaderProps) {
-  return (
-    <div class="header">
-      <div class="view-mode-tabs">
-        <button
-          class={`view-mode-tab ${viewMode === 'monitor' ? 'active' : ''}`}
-          onClick={() => onViewModeChange('monitor')}
-        >
-          Monitor Requests
-        </button>
-        <button
-          class={`view-mode-tab ${viewMode === 'custom' ? 'active' : ''}`}
-          onClick={() => onViewModeChange('custom')}
-        >
-          Custom JSON
-        </button>
-      </div>
-      <button 
-        class="close-button" 
-        onClick={onClose}
-        title="Close popup"
-      >
-        ×
-      </button>
-    </div>
-  );
-} 
+export function Header({ viewMode, onViewModeChange, children }: Props) {
+  return <header class="header">
+    <nav class="view-mode-tabs" aria-label="Workspace">
+      <button aria-selected={viewMode === 'custom'} class="view-mode-tab" onClick={() => onViewModeChange('custom')}>JSON Studio</button>
+      <button aria-selected={viewMode === 'monitor'} class="view-mode-tab" onClick={() => onViewModeChange('monitor')}>Network</button>
+    </nav>
+    <div class="header-actions">{children}</div>
+    <button class="close-button" onClick={() => window.close()} aria-label="Close popup">×</button>
+  </header>;
+}

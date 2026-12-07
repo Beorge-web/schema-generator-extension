@@ -1,22 +1,31 @@
 {
   "name": "schema-generator-extension",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
+  "packageManager": "pnpm@11.10.0",
+  "engines": { "node": ">=22" },
   "scripts": {
     "dev": "vite",
+    "test": "vitest run",
+    "test:ui": "pnpm build && playwright test",
+    "typecheck": "tsc --noEmit",
+    "schema": "tsx scripts/schema.ts",
+    "bench": "tsx scripts/benchmark.ts",
     "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "jsonschema": "^1.5.0",
-    "preact": "^10.19.3",
-    "preact-router": "^4.1.2"
+    "preact": "^10.19.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@preact/preset-vite": "^2.7.0",
     "@types/chrome": "^0.0.254",
     "@types/node": "^22.15.2",
-    "typescript": "^5.2.2",
-    "vite": "^5.0.8"
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^5.0.8",
+    "vitest": "^3.2.7",
+    "zod": "^4.6.7"
   }
 }

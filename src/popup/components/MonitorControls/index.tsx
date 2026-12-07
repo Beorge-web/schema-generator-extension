@@ -4,6 +4,7 @@ import "./styles.css";
 type MonitorControlsProps = {
   isMonitoring: boolean;
   hasRequests: boolean;
+  disabled: boolean;
   onStartMonitoring: () => void;
   onStopMonitoring: () => void;
   onClearRequests: () => void;
@@ -12,6 +13,7 @@ type MonitorControlsProps = {
 export function MonitorControls({
   isMonitoring,
   hasRequests,
+  disabled,
   onStartMonitoring,
   onStopMonitoring,
   onClearRequests
@@ -21,24 +23,24 @@ export function MonitorControls({
       <button
         class="button"
         onClick={onStartMonitoring}
-        disabled={isMonitoring}
+        disabled={disabled || isMonitoring}
       >
         Start Monitoring
       </button>
       <button
         class="button"
         onClick={onStopMonitoring}
-        disabled={!isMonitoring}
+        disabled={disabled || !isMonitoring}
       >
         Stop Monitoring
       </button>
       <button
         class="button"
         onClick={onClearRequests}
-        disabled={!hasRequests}
+        disabled={disabled || !hasRequests}
       >
         Clear Requests
       </button>
     </div>
   );
-} 
+}

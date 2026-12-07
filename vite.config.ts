@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import preact from "@preact/preset-vite";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -8,7 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Custom plugin to copy manifest.json and icons
-const copyAssets = () => ({
+const copyAssets = (): Plugin => ({
   name: 'copy-assets',
   buildEnd() {
     // Copy icons

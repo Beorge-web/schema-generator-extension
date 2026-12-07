@@ -1,2 +1,2 @@
-export type SchemaType = "joi" | "zod";
-export type ViewMode = 'monitor' | 'custom'; 
+export type ViewMode = 'monitor' | 'custom';
+export type JsonSample = { id: string; name: string; text: string; included: boolean };

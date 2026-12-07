@@ -1,245 +1,139 @@
-/** @jsxImportSource preact */
-import { useState, useEffect, useCallback } from "preact/hooks";
-import { JSX } from "preact";
-import { SchemaType, ViewMode } from "../types/common";
-import { RequestListItem, RequestTypeFilter } from "../types/request";
-import { useDebounceCallback } from "../hooks/useDebounceCallback";
-import { Header } from "./Header";
-import { RequestMonitorView } from "./RequestMonitorView";
-import { CustomJsonView } from "./CustomJsonView/index";
-import "./styles.css";
+import { useEffect, useMemo, useRef, useState, type StateUpdater } from 'preact/hooks';
+import { createClient } from '../../capture/client';
+import type { CaptureClient, RequestSummary, RequestTypeFilter } from '../../capture/types';
+import type { ViewMode } from '../types/common';
+import type { Workspace } from '../../workspace/types';
+import { createSample } from '../utils/samples';
+import { Header } from './Header';
+import { MonitorControls } from './MonitorControls';
+import { FilterControls } from './FilterControls';
+import { RequestList } from './RequestList';
+import { Preview } from './Preview';
+import { CustomJsonView } from './CustomJsonView';
+import './styles.css';
 
 export function App() {
-  const [viewMode, setViewMode] = useState<ViewMode>("monitor");
+  const [client, setClient] = useState<CaptureClient | null>(null);
+  const [workspace, setWorkspace] = useState<Workspace>(() => ({ samples: [createSample('Sample 1')], pane: 'json', schemaTab: 'schema', viewMode: 'custom', filter: '', requestTypeFilter: 'fetch' }));
+  const workspaceRef = useRef(workspace);
+  const { viewMode, filter, requestTypeFilter } = workspace;
+  const [ready, setReady] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [isMonitoring, setIsMonitoring] = useState(false);
-  const [currentTabId, setCurrentTabId] = useState<number | null>(null);
-  const [requests, setRequests] = useState<any[]>([]); // Full request data
-  const [requestListItems, setRequestListItems] = useState<RequestListItem[]>(
-    []
-  ); // Minimal data for list
-  const [filteredListItems, setFilteredListItems] = useState<RequestListItem[]>(
-    []
-  ); // Filtered minimal data
-  const [selectedRequest, setSelectedRequest] = useState<any | null>(null);
-  const [schemaType, setSchemaType] = useState<SchemaType>("joi");
-  const [filter, setFilter] = useState("");
-  const [requestTypeFilter, setRequestTypeFilter] =
-    useState<RequestTypeFilter>("fetch");
-  const [currentChunk, setCurrentChunk] = useState(0);
-  const [totalChunks, setTotalChunks] = useState(1);
-
-  // Create filtered items updater
-  const updateFilteredItems = useCallback(
-    (searchValue: string) => {
-      if (!searchValue) {
-        setFilteredListItems(requestListItems);
-        return;
-      }
-
-      const lowerFilter = searchValue.toLowerCase();
-      const filtered = requestListItems.reduce((acc, item) => {
-        if (item.url.toLowerCase().includes(lowerFilter)) {
-          acc.push(item);
-        }
-        return acc;
-      }, [] as RequestListItem[]);
-
-      setFilteredListItems(filtered);
-    },
-    [requestListItems]
-  );
-
-  // Create debounced filter function
-  const debouncedUpdateFilter = useDebounceCallback(updateFilteredItems, 300);
-
-  // Handle input change with correct Preact event type
-  const handleFilterChange = useCallback(
-    (e: JSX.TargetedEvent<HTMLInputElement, Event>) => {
-      const value = e.currentTarget.value;
-      setFilter(value);
-      debouncedUpdateFilter(value);
-    },
-    [debouncedUpdateFilter]
-  );
-
-  // Function to extract minimal request data
-  const createRequestListItem = (request: any): RequestListItem => ({
-    id: request.id,
-    url: request.url,
-    method: request.method,
-    timestamp: request.timestamp,
-  });
-
-  // Function to fetch a specific chunk of requests
-  const fetchRequestChunk = async (tabId: number, chunkIndex: number) => {
-    try {
-      const response = await chrome.runtime.sendMessage({
-        type: "GET_REQUESTS",
-        tabId,
-        chunkIndex,
-      });
-
-      if (response.requests) {
-        const newRequests = response.requests;
-        const newListItems = newRequests.map(createRequestListItem);
-
-        if (chunkIndex === 0) {
-          setRequests(newRequests);
-          setRequestListItems(newListItems);
-          setFilteredListItems(newListItems);
-        } else {
-          setRequests((prev) => [...prev, ...newRequests]);
-          setRequestListItems((prev) => [...prev, ...newListItems]);
-          setFilteredListItems((prev) => [...prev, ...newListItems]);
-        }
-
-        setTotalChunks(response.totalChunks);
-        setCurrentChunk(response.currentChunk);
-      }
-    } catch (error) {
-      console.error("Error fetching requests chunk:", error);
-    }
-  };
+  const [requests, setRequests] = useState<RequestSummary[]>([]);
+  const [selection, setSelection] = useState<{ request: RequestSummary; texts: string[] } | null>(null);
+  const [visibleCount, setVisibleCount] = useState(50);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const selectionVersion = useRef(0);
+  const requestVersion = useRef(0);
+  const actionPending = useRef(false);
 
   useEffect(() => {
-    // Get current tab and monitoring state when popup opens
-    chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
-      if (tabs[0]?.id) {
-        const tabId = tabs[0].id;
-        setCurrentTabId(tabId);
-
-        // Get current monitoring state for this specific tab
-        const response = await chrome.runtime.sendMessage({
-          type: "GET_MONITORING_STATE",
-          tabId,
-        });
-
-        if (response.monitoringState) {
-          setIsMonitoring(response.monitoringState.isMonitoring);
-          // Get first chunk of requests
-          await fetchRequestChunk(tabId, 0);
-        }
-      }
-    });
-
-    return () => {
-      setRequests([]);
-      setRequestListItems([]);
-      setFilteredListItems([]);
-      setSelectedRequest(null);
-      setCurrentChunk(0);
-      setTotalChunks(1);
-    };
+    let canceled = false;
+    void createClient().then(async next => {
+      const state = await next.initialize();
+      const [items, saved] = await Promise.all([next.list(), next.loadWorkspace()]);
+      if (canceled) return;
+      const restored = saved ?? workspaceRef.current;
+      workspaceRef.current = state.isMonitoring ? { ...restored, requestTypeFilter: state.requestTypeFilter } : restored;
+      setWorkspace(workspaceRef.current);
+      setClient(next);
+      setIsMonitoring(state.isMonitoring);
+      setRequests(items);
+      setReady(true);
+    }).catch(error => { if (!canceled) setError(String(error)); });
+    return () => { canceled = true; };
   }, []);
 
   useEffect(() => {
-    let intervalId: number;
-
-    if (isMonitoring && currentTabId) {
-      const updateRequests = async () => {
-        await fetchRequestChunk(currentTabId, 0);
-      };
-
-      updateRequests();
-      intervalId = window.setInterval(updateRequests, 1000);
-    }
-
-    return () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-      }
+    if (!client || !isMonitoring) return;
+    let canceled = false;
+    let timeout: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      const version = requestVersion.current;
+      try {
+        const [items, state] = await Promise.all([client.list(), client.state()]);
+        if (!canceled && !actionPending.current && version === requestVersion.current) { setRequests(items); setIsMonitoring(state.isMonitoring); }
+      } catch (error) { if (!canceled) setError(String(error)); }
+      if (!canceled) timeout = setTimeout(poll, 1000);
     };
-  }, [isMonitoring, currentTabId]);
+    void poll();
+    return () => { canceled = true; clearTimeout(timeout); };
+  }, [client, isMonitoring]);
 
-  const handleStartMonitoring = async () => {
-    if (!currentTabId) return;
+  const filtered = useMemo(() => requests.filter(item => item.url.toLowerCase().includes(filter.toLowerCase())), [requests, filter]);
 
-    const response = await chrome.runtime.sendMessage({
-      type: "START_MONITORING",
-      tabId: currentTabId,
-      requestTypeFilter,
+  function updateWorkspace(update: StateUpdater<Workspace>) {
+    const next = typeof update === 'function' ? update(workspaceRef.current) : update;
+    workspaceRef.current = next;
+    setWorkspace(next);
+    setSaveError('');
+    void client?.saveWorkspace(next).catch(error => setSaveError(`Could not save this tab's workspace: ${error instanceof Error ? error.message : String(error)}`));
+  }
+  const setViewMode = (viewMode: ViewMode) => updateWorkspace(previous => ({ ...previous, viewMode }));
+  const setRequestTypeFilter = (requestTypeFilter: RequestTypeFilter) => updateWorkspace(previous => ({ ...previous, requestTypeFilter }));
+
+  async function act(action: () => Promise<void>) {
+    actionPending.current = true;
+    ++requestVersion.current;
+    setBusy(true);
+    setError('');
+    try { await action(); }
+    catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+    finally { ++requestVersion.current; actionPending.current = false; setBusy(false); }
+  }
+
+  function invalidateRequests() { ++selectionVersion.current; }
+
+  async function select(request: RequestSummary) {
+    const version = ++selectionVersion.current;
+    await act(async () => {
+      if (!client) return;
+      const text = await client.response(request.id);
+      if (version === selectionVersion.current) setSelection({ request, texts: [text] });
     });
+  }
 
-    if (response.success) {
-      setIsMonitoring(true);
-      setRequests([]); // Clear requests when starting
-      setSelectedRequest(null);
-      setCurrentChunk(0);
-      setTotalChunks(1);
-    }
-  };
-
-  const handleStopMonitoring = async () => {
-    if (!currentTabId) return;
-
-    const response = await chrome.runtime.sendMessage({
-      type: "STOP_MONITORING",
-      tabId: currentTabId,
-    });
-
-    if (response.success) {
-      setIsMonitoring(false);
-    }
-  };
-
-  const handleClearRequests = () => {
-    if (!currentTabId) return;
-
-    chrome.runtime.sendMessage({
-      type: "CLEAR_REQUESTS",
-      tabId: currentTabId,
-    });
-
-    setRequests([]);
-    setRequestListItems([]);
-    setFilteredListItems([]);
-    setSelectedRequest(null);
-  };
-
-  const handleClosePopup = () => {
-    window.close();
-  };
-
-  return (
-    <div class="container">
-      <Header
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        onClose={handleClosePopup}
-      />
-      <div class="content">
-        {viewMode === "monitor" && (
-          <RequestMonitorView
-            isMonitoring={isMonitoring}
-            schemaType={schemaType}
-            requestTypeFilter={requestTypeFilter}
-            filter={filter}
-            filteredRequests={filteredListItems}
-            fullRequests={requests}
-            selectedRequest={selectedRequest}
-            currentChunk={currentChunk}
-            totalChunks={totalChunks}
-            onStartMonitoring={handleStartMonitoring}
-            onStopMonitoring={handleStopMonitoring}
-            onClearRequests={handleClearRequests}
-            onSchemaTypeChange={setSchemaType}
-            onRequestTypeFilterChange={setRequestTypeFilter}
-            onFilterChange={handleFilterChange}
-            onPreviewSelect={setSelectedRequest}
-            onPreviewClose={() => setSelectedRequest(null)}
-            onLoadMore={() =>
-              fetchRequestChunk(currentTabId!, currentChunk + 1)
-            }
-          />
-        )}
-
-        {viewMode === "custom" && (
-          <CustomJsonView
-            onSchemaTypeChange={setSchemaType}
-            schemaType={schemaType}
-          />
-        )}
-      </div>
+  return <div class="container">
+    {saveError && <div class="error-message" role="alert">{saveError}</div>}
+    <div class="content" aria-busy={busy}>
+      {!ready && <div class="empty-state">{error || 'Restoring workspace...'}</div>}
+      {ready && viewMode === 'monitor' && <div class="monitor-view">
+        <Header viewMode={viewMode} onViewModeChange={setViewMode} />
+        {client?.mode === 'replay' && <div class="notice">Local replay. Start Monitoring loads synthetic regression examples.</div>}
+        {error && <div class="error-message" role="alert">{error}</div>}
+        <MonitorControls isMonitoring={isMonitoring} hasRequests={requests.length > 0} disabled={busy || !client}
+          onStartMonitoring={() => void act(async () => {
+            invalidateRequests();
+            await client!.start(requestTypeFilter);
+            setRequests(await client!.list()); setIsMonitoring(true); setSelection(null); setVisibleCount(50);
+          })}
+          onStopMonitoring={() => void act(async () => {
+            invalidateRequests();
+            await client!.stop(); setIsMonitoring(false); setRequests(await client!.list());
+          })}
+          onClearRequests={() => void act(async () => {
+            invalidateRequests(); await client!.clear(); setRequests([]); setSelection(null);
+          })} />
+        <FilterControls requestTypeFilter={requestTypeFilter} isMonitoring={isMonitoring}
+          filter={filter} onRequestTypeFilterChange={setRequestTypeFilter}
+          onFilterChange={filter => { updateWorkspace(previous => ({ ...previous, filter })); setVisibleCount(50); }} />
+        <div class="request-list-container">
+          <RequestList requests={filtered.slice(0, visibleCount)} onPreview={request => void select(request)}
+            onLoadMore={() => setVisibleCount(count => count + 50)} hasMore={visibleCount < filtered.length} />
+        </div>
+        {selection && <Preview key={selection.request.id} request={selection.request} texts={selection.texts}
+          onClose={() => { ++selectionVersion.current; setSelection(null); }}
+          onAddSample={() => {
+            let name = 'Network response';
+            try { name = new URL(selection.request.url).pathname.split('/').filter(Boolean).at(-1) || name; } catch {}
+            const added = selection.texts.map(text => createSample(name, text));
+            updateWorkspace(previous => ({ ...previous, samples: [...previous.samples.filter(sample => sample.text.trim()), ...added], activeSampleId: added.at(-1)?.id, pane: 'json', viewMode: 'custom' }));
+            setSelection(null);
+          }} />}
+      </div>}
+      {ready && viewMode === 'custom' && <CustomJsonView workspace={workspace} onWorkspaceChange={updateWorkspace} />}
     </div>
-  );
+  </div>;
 }
